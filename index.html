@@ -314,7 +314,7 @@ main {
   color: var(--accent);
   font-size: 14px;
 }
-body,.bottom-nav,dialog {background:var(--bg,#080e0c);color:var(--ink,#f2fff9)}
+body,.bottom-nav {background:var(--bg,#080e0c);color:var(--ink,#f2fff9)}
 :root {--bg:#080e0c;--ink:#f2fff9;--surface:#17231e}
 :root[data-theme="coral"]{--bg:#210d11;--surface:#392026;--ink:#fff3f4}
 :root[data-theme="blue"]{--bg:#0b1523;--surface:#192c42;--ink:#eff7ff}
@@ -326,9 +326,6 @@ select {display:block;width:100%;font:inherit;padding:10px;border-radius:9px}
 input[type=checkbox]{display:inline;width:auto;margin-right:8px}
 #install-link{display:block;margin:12px 0;color:var(--accent)}
 #icon-preview{border-radius:14px;vertical-align:middle}
-dialog {width:min(90vw,390px);border:1px solid #777;border-radius:14px}
-dialog::backdrop{background:#080808}
-html[data-locked] main,html[data-locked] nav {visibility:hidden}
 .weekday-row span:first-child,.weekday-row span:last-child {color:inherit}
 .weekday-row span.sun {color:#ff8686}
 .weekday-row span.sat {color:#82c9ff}
@@ -355,7 +352,6 @@ input {accent-color:var(--accent)}
 #detail-exercise {white-space:pre-line}
 #detail-weight {font-weight:700;font-size:22px}
 #day-label {float:right;font-variant-numeric:tabular-nums}
-#logout {margin:16px 0}
 :root[data-palette=pop] .bottom-nav{background:#c3eaff}
 :root[data-palette=nuance] .bottom-nav{background:#ccd5dc}
 :root[data-palette=elegant] .bottom-nav{background:#302137}
@@ -374,10 +370,6 @@ input {accent-color:var(--accent)}
   </style>
 </head>
 <body>
-  <dialog id="lock"><form id="unlock"><h2>Trimly ログイン</h2>
-<label>ログインID<input name="user" required autocomplete="username"></label>
-<label>パスワード<input name="pass" type="password" required autocomplete="current-password"></label>
-<label><input name="remember" type="checkbox">この端末にログイン情報を保存する</label><button>ログイン</button><p role="status"></p></form></dialog>
   <main>
     <header><span>Trimly</span></header>
     <h1>Daily Log</h1>
@@ -461,7 +453,7 @@ input {accent-color:var(--accent)}
 <label><input type="checkbox" name="enabled">毎日通知する</label>
 <label>通知時刻（日本時間）<input type="time" name="time" value="08:00" required></label>
 <label>通知サービスの接続キー<input name="key" type="password" autocomplete="off"></label>
-<button>通知設定を保存</button><p role="status"></p></form><button type="button" id="logout">ログアウト</button>
+<button>通知設定を保存</button><p role="status"></p></form>
 </section>
   </main>
 <nav class="bottom-nav" aria-label="メインメニュー">
@@ -931,58 +923,9 @@ iconChoice.onchange = () => {
 updateIcon();
 
 
-const lock = document.querySelector("#lock");
-const unlock = document.querySelector("#unlock");
-const accountKey = "trimly.account";
-const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,"0")).join("");
-async function passwordHash(password, salt) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password),
-    "PBKDF2", false, ["deriveBits"]);
-  const bytes = Uint8Array.from(salt.match(/../g), pair => parseInt(pair,16));
-  return hex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256",
-    salt:bytes, iterations:600000}, key, 256));
-}
-function openLogin() {
-  if (localStorage.getItem("trimly.trusted") && localStorage.getItem(accountKey)) return;
-  const first = !localStorage.getItem(accountKey);
-  document.documentElement.dataset.locked = "";
-  unlock.reset();
-  unlock.querySelector("p").removeAttribute("data-state");
-  unlock.querySelector("h2").textContent = first ? "Trimly 初回登録" : "Trimly ログイン";
-  unlock.querySelector("button").textContent = first ? "登録して始める" : "ログイン";
-  unlock.elements.pass.autocomplete = first ? "new-password" : "current-password";
-  unlock.elements.pass.minLength = first ? 8 : 1;
-  unlock.querySelector("p").textContent = first ? "この端末で使うIDと8文字以上のパスワードを設定してください。" : "";
-  if (!lock.open) lock.showModal();
-}
-lock.oncancel = event => event.preventDefault();
-document.addEventListener("visibilitychange", () => { if (document.hidden) openLogin(); });
-window.addEventListener("pagehide", openLogin);
-document.querySelector("#logout").onclick = () => {
-  localStorage.removeItem("trimly.trusted");
-  openLogin();
-};
-openLogin();
-unlock.onsubmit = async event => {
-  event.preventDefault();
-  const submit = unlock.querySelector("button");
-  submit.disabled = true;
-  try {
-    const user = unlock.elements.user.value.trim();
-    if (!user) throw Error("IDを入力してください。");
-    const record = JSON.parse(localStorage.getItem(accountKey));
-    const salt = record?.salt || hex(crypto.getRandomValues(new Uint8Array(16)));
-    const hash = await passwordHash(unlock.elements.pass.value, salt);
-    if (document.hidden) return;
-    if (record && (record.user !== user || record.hash !== hash)) throw Error("IDまたはパスワードを確認してください。");
-    if (!record) localStorage.setItem(accountKey, JSON.stringify({user,salt,hash}));
-    if (unlock.elements.remember.checked) localStorage.setItem("trimly.trusted","1");
-    unlock.reset();
-    delete document.documentElement.dataset.locked;
-    lock.close();
-  } catch (error) { feedback(unlock.querySelector("p"), error.message, true); }
-  finally { submit.disabled = false; }
-};
+// 旧版のログイン情報だけを端末から削除する
+localStorage.removeItem("trimly.account");
+localStorage.removeItem("trimly.trusted");
 
 // 通知サーバーを公開したら、そのHTTPSのURLを設定する
 const PUSH_SERVER = "";
