@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+        content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#080808">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./icons/mint-192.png">
+  <title>Trimly</title>
+  <style>
+    :root { color-scheme: dark; --accent: #77f3c3; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: #080808; color: #fff;
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    main {
+      max-width: 430px; margin: auto;
+      padding: max(24px, env(safe-area-inset-top)) 20px 40px;
+    }
+    header { text-align: center; font-size: 30px; font-weight: 750; }
+    header span { border-bottom: 3px solid var(--accent); }
+    h1 { font-size: 28px; margin: 28px 0 14px; }
+    label { display: block; margin: 16px 0; }
+    input, button {
+      width: 100%; font: inherit; border-radius: 12px; padding: 12px;
+    }
+    input {
+      display: block; min-width: 0; margin-top: 6px;
+      color: white; background: #151515; border: 1px solid #393939;
+    }
+    #weight { text-align: center; font-size: 44px; font-weight: 650; }
+    fieldset { border: 0; border-top: 1px solid #333; padding: 8px 0; margin: 24px 0 0; }
+    legend { padding-right: 10px; font-weight: 700; }
+    button {
+      border: 0; background: var(--accent); color: #062017; font-weight: 750;
+    }
+    #status { min-height: 24px; color: var(--accent); }
+main {
+  padding-bottom: calc(100px + env(safe-area-inset-bottom));
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.bottom-nav {
+  position: fixed;
+  z-index: 10;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: #080808;
+  border-top: 1px solid #303030;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.nav-inner {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  max-width: 430px;
+  margin: 0 auto;
+}
+
+.nav-button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 6px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #aaa;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.nav-button[aria-current="page"] {
+  color: var(--accent);
+}
+
+.nav-button svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.month-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 14px 0 20px;
+}
+
+.month-bar button {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: #181818;
+  color: white;
+  font-size: 26px;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 2px;
+  text-align: center;
+}
+
+.weekday-row {
+  margin-bottom: 6px;
+  color: #aaa;
+  font-size: 13px;
+}
+
+.weekday-row span:first-child,
+.calendar-day.sunday { color: #ff8686; }
+
+.weekday-row span:last-child,
+.calendar-day.saturday { color: #82c9ff; }
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 48px;
+  padding: 5px 0;
+  border-radius: 10px;
+  background: transparent;
+  color: white;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+.calendar-day small {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.calendar-day[aria-pressed="true"] {
+  background: var(--accent);
+  color: #082016;
+}
+
+.history-detail {
+  margin-top: 22px;
+  padding: 16px;
+  background: #141414;
+  border: 1px solid #303030;
+  border-radius: 14px;
+}
+
+.history-detail h2 { margin: 0 0 10px; font-size: 17px; }
+.history-detail p { margin: 5px 0; }
+    .chart-heading { margin: 18px 0 4px; font-size: 18px; }
+
+.chart-reading {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.chart-reading strong {
+  font-size: 58px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-reading span { color: #ccc; font-size: 20px; }
+.chart-note { margin: 6px 0 14px; color: #aaa; font-size: 13px; }
+#chart-date { text-align: center; }
+
+#chart-periods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 20px 0;
+  padding: 3px;
+  border: 1px solid #303030;
+  border-radius: 12px;
+  background: #191919;
+}
+
+#chart-periods button {
+  min-height: 40px;
+  padding: 6px;
+  border-radius: 9px;
+  background: transparent;
+  color: #ccc;
+}
+
+#chart-periods button[aria-pressed="true"] {
+  background: var(--accent);
+  color: #082016;
+}
+
+.chart-figure { margin: 0; }
+#chart-range { color: #bbb; font-size: 13px; }
+#weight-chart { display: block; width: 100%; margin-top: 8px; }
+#weight-chart[hidden] { display: none; }
+#profile-avatar {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 96px;
+  margin: 20px auto 28px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #082016;
+  font-size: 44px;
+  font-weight: 750;
+}
+
+#profile-form label {
+  display: block;
+  margin: 0;
+  padding: 14px 0;
+  border-top: 1px solid #303030;
+  color: #bbb;
+  font-size: 14px;
+}
+
+#profile-form input {
+  margin-top: 2px;
+  padding: 6px 2px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: white;
+  font-size: 22px;
+}
+
+#profile-form input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+#profile-form button { margin-top: 12px; }
+
+#profile-status {
+  min-height: 24px;
+  color: var(--accent);
+  font-size: 14px;
+}
+    .theme-card {
+  min-width: 0;
+  margin: 20px 0 0;
+  padding: 14px 10px 10px;
+  border: 1px solid #333;
+  border-radius: 14px;
+  background: #141414;
+}
+
+.theme-card legend {
+  margin-left: 4px;
+  padding: 0 6px;
+}
+
+.theme-options {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.theme-options label {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 8px 0;
+  color: #ddd;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.theme-options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  opacity: 0;
+}
+
+.theme-dot {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: #101010;
+  font-size: 24px;
+  font-weight: 750;
+}
+
+.theme-options input:checked + .theme-dot::after { content: "✓"; }
+
+.theme-options input:focus-visible + .theme-dot {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+
+#theme-status {
+  min-height: 24px;
+  color: var(--accent);
+  font-size: 14px;
+}
+body,.bottom-nav,dialog {background:var(--bg,#080e0c);color:var(--ink,#f2fff9)}
+:root {--bg:#080e0c;--ink:#f2fff9;--surface:#17231e}
+:root[data-theme="coral"]{--bg:#210d11;--surface:#392026;--ink:#fff3f4}
+:root[data-theme="blue"]{--bg:#0b1523;--surface:#192c42;--ink:#eff7ff}
+:root[data-theme="purple"]{--bg:#190f24;--surface:#30203f;--ink:#faf2ff}
+.theme-card,.history-detail,input,select,#chart-periods,.month-bar button {background:var(--surface);color:var(--ink)}
+.theme-card {border:1px solid #ffffff30;border-radius:14px;padding:16px;margin:14px 0}
+.theme-card h2 {font-size:16px;margin:0}
+select {display:block;width:100%;font:inherit;padding:10px;border-radius:9px}
+input[type=checkbox]{display:inline;width:auto;margin-right:8px}
+#install-link{display:block;margin:12px 0;color:var(--accent)}
+#icon-preview{border-radius:14px;vertical-align:middle}
+dialog {width:min(90vw,390px);border:1px solid #777;border-radius:14px}
+dialog::backdrop{background:#080808}
+html[data-locked] main,html[data-locked] nav {visibility:hidden}
+.weekday-row span:first-child,.weekday-row span:last-child {color:inherit}
+.weekday-row span.sun {color:#ff8686}
+.weekday-row span.sat {color:#82c9ff}
+.nav-inner {grid-template-columns:repeat(4,1fr)}
+body {min-height:100vh}
+main {max-width:480px}
+header {letter-spacing:-.055em}
+h1 {font-size:34px;letter-spacing:-.045em}
+button {cursor:pointer;color:var(--onAccent)}
+.bottom-nav {border-top-color:color-mix(in srgb,var(--ink) 24%,transparent)}
+.nav-button,.nav-button svg,.calendar-day,.chart-note,#chart-range,.chart-reading span,.weekday-row,#detail-exercise,#profile-status,#chart-periods {color:var(--ink)}
+.nav-button[aria-current=page]{color:var(--accent)}
+.calendar-day[aria-pressed=true]{color:var(--onAccent)}
+.calendar-day.sunday:not([aria-pressed=true]),.weekday-row span.sun{color:color-mix(in srgb,#e13f48 65%,var(--ink))}
+.calendar-day.saturday:not([aria-pressed=true]),.weekday-row span.sat{color:color-mix(in srgb,#3287cf 65%,var(--ink))}
+#chart-periods {display:block;padding:0;border:0}
+input,select,.theme-card,.history-detail {border-color:color-mix(in srgb,var(--ink) 28%,transparent)}
+.settings-panel label,.theme-card {display:block}
+#range-fields,.parts {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.parts {margin:8px 0 20px}
+.parts>span {grid-column:1/-1}
+.parts label {background:var(--surface);padding:8px;margin:0;border-radius:8px}
+input {accent-color:var(--accent)}
+#detail-exercise {white-space:pre-line}
+#detail-weight {font-weight:700;font-size:22px}
+#day-label {float:right;font-variant-numeric:tabular-nums}
+#logout {margin:16px 0}
+:root[data-palette=pop] .bottom-nav{background:#c3eaff}
+:root[data-palette=nuance] .bottom-nav{background:#ccd5dc}
+:root[data-palette=elegant] .bottom-nav{background:#302137}
+
+  </style>
+</head>
+<body>
+  <dialog id="lock"><form id="unlock"><h2>Trimly ログイン</h2>
+<label>ログインID<input name="user" required autocomplete="username"></label>
+<label>パスワード<input name="pass" type="password" required autocomplete="current-password"></label>
+<label><input name="remember" type="checkbox">この端末にログイン情報を保存する</label><button>ログイン</button><p role="status"></p></form></dialog>
+  <main>
+    <header><span>Trimly</span></header>
+    <h1>Daily Log</h1>
+
+    <form id="log">
+      <label>記録日 <output id="day-label"></output>
+        <input id="day" type="date" required>
+      </label>
+      <label>体重（kg）
+        <input id="weight" type="number" inputmode="decimal"
+               min="0.1" step="0.1" placeholder="例 62.6">
+      </label>
+      <fieldset>
+        <legend>運動</legend>
+        <label>ウォーキング（分）
+          <input id="walk" type="number" inputmode="numeric" min="0" step="1">
+        </label>
+        <label>ジョギング（分）
+          <input id="jog" type="number" inputmode="numeric" min="0" step="1">
+        </label>
+        <label>筋トレ（分）
+          <input id="strength" type="number" inputmode="numeric" min="0" step="1">
+        </label>
+        <div class="parts"><span>筋トレ部位（複数選択）</span><label><input type="checkbox" name="part" value="上半身">上半身</label><label><input type="checkbox" name="part" value="下半身">下半身</label><label><input type="checkbox" name="part" value="腹筋">腹筋</label><label><input type="checkbox" name="part" value="体幹">体幹</label></div>
+      </fieldset>
+      <button>記録を保存</button>
+      <p id="status" role="status"></p>
+    </form>
+    <section id="history-panel" hidden aria-label="記録カレンダー">
+  <div class="month-bar">
+    <button type="button" id="prev-month" aria-label="前の月">‹</button>
+    <strong id="month-title"></strong>
+    <button type="button" id="next-month" aria-label="次の月">›</button>
+  </div>
+
+  <div class="calendar-grid weekday-row" aria-hidden="true">
+    <span>日</span><span>月</span><span>火</span><span>水</span>
+    <span>木</span><span>金</span><span>土</span>
+  </div>
+  <div class="calendar-grid" id="calendar-days"></div>
+
+  <div class="history-detail" aria-live="polite">
+    <h2 id="detail-title"></h2>
+    <p id="detail-weight"></p>
+    <p id="detail-exercise"></p>
+  </div>
+</section>
+    <section id="charts-panel" hidden aria-label="体重の推移">
+  <h2 class="chart-heading">体重の推移</h2>
+  <div class="chart-reading">
+    <strong id="chart-weight">—</strong>
+    <span>kg</span>
+  </div>
+  <p id="chart-date" class="chart-note"></p>
+
+  <div id="chart-periods" aria-label="グラフの表示期間">
+    <select id="period" aria-label="表示期間"><option value="week">1週間</option><option value="month" selected>1ヶ月</option><option value="half">6ヶ月</option><option value="year">1年</option><option value="custom">期間指定</option></select></div>
+<div id="range-fields" hidden><label>開始日<input type="date" id="from"></label><label>終了日<input type="date" id="to"></label></div>
+    <figure class="chart-figure">
+    <figcaption id="chart-range"></figcaption>
+    <svg id="weight-chart" viewBox="0 0 340 210"
+         role="img" aria-label="体重の推移グラフ"></svg>
+    <p id="chart-message" class="chart-note" role="status"></p>
+  </figure>
+</section>
+
+    <section id="settings-panel" hidden aria-label="設定">
+<form class="theme-card" id="general"><h2>全般</h2><label>身長（cm）<input id="height" type="number" min="0.1" step="0.1"></label>
+<label>目標体重（kg）<input id="goal" type="number" min="0.1" step="0.1"></label>
+<label>カレンダーの開始曜日<select id="week-start"></select></label>
+<label>起動時に開くタブ<select id="startup"><option value="daily">Daily Log</option><option value="history">History</option><option value="charts">Charts</option><option value="settings">Setting</option></select></label><button>全般設定を保存</button><p role="status"></p></form>
+<label class="theme-card">テーマカラー<select id="palette"></select></label>
+<div class="theme-card"><label>ホーム画面アイコン<select id="icon-choice">
+<option value="mint">ミント</option><option value="coral">レッド</option><option value="blue">ブルー</option><option value="purple">パープル</option></select></label>
+<img id="icon-preview" width="60" height="60" alt="選択中のアイコン">
+<a id="install-link">このアイコンの追加ページを開く</a><small>ホーム画面版を使用中は、リンクを長押ししてコピーし、Safariで開いてください。</small></div>
+<form id="reminder" class="theme-card"><h2>入力忘れ防止通知</h2>
+<label><input type="checkbox" name="enabled">毎日通知する</label>
+<label>通知時刻（日本時間）<input type="time" name="time" value="08:00" required></label>
+<label>通知サービスの接続キー<input name="key" type="password" autocomplete="off"></label>
+<button>通知設定を保存</button><p role="status"></p></form><button type="button" id="logout">ログアウト</button>
+</section>
+  </main>
+<nav class="bottom-nav" aria-label="メインメニュー">
+  <div class="nav-inner">
+    <button type="button" class="nav-button" data-page="daily"
+            aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="5" y="5" width="14" height="16" rx="2"/>
+        <rect x="9" y="3" width="6" height="4" rx="1"/>
+        <path d="M9 12h6m-6 4h4"/>
+      </svg>
+      Daily Log
+    </button>
+<button type="button" class="nav-button" data-page="history">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="5" width="18" height="16" rx="3"/>
+        <path d="M7 3v4m10-4v4M3 10h18"/>
+      </svg>
+      History
+    </button>
+<button type="button" class="nav-button" data-page="charts">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 20h16M6 17v-4m6 4V8m6 9V4"/>
+      </svg>
+      Charts
+    </button>
+<button type="button" class="nav-button" data-page="settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M4 7h5m4 0h7M4 17h9m4 0h3"/>
+        <circle cx="11" cy="7" r="2"/>
+        <circle cx="15" cy="17" r="2"/>
+      </svg>
+      Setting
+    </button>
+  </div>
+</nav>
+  <script>
+    const day = document.querySelector("#day");
+    const form = document.querySelector("#log");
+    const status = document.querySelector("#status");
+    const fields = ["weight", "walk", "jog", "strength"];
+    const recordKey = () => "trimly.log." + day.value;
+
+    // iPhoneの現地日付を使い、朝の入力も正しい日に保存する
+    const now = new Date();
+    const pad = number => String(number).padStart(2, "0");
+    day.value = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    function loadDay() {
+      status.textContent = "";
+      fields.forEach(id => { document.getElementById(id).value = ""; });
+      document.querySelector("#day-label").textContent = day.value.replaceAll("-", "/");
+      for (const box of form.querySelectorAll("[name=part]")) box.checked = false;
+      if (!day.value) return;
+      try {
+        const saved = JSON.parse(localStorage.getItem(recordKey()) || "{}");
+        for (const box of form.querySelectorAll("[name=part]")) box.checked = (saved.parts || []).includes(box.value);
+        fields.forEach(id => {
+          const input = document.getElementById(id);
+if (id === "weight") {
+  input.value = saved.weight == null ? "" : Number(saved.weight.toFixed(1));
+} else {
+  input.value = saved[id] ?? "";
+}
+        });
+      } catch {
+        status.textContent = "記録を読み込めませんでした。";
+      }
+    }
+
+    day.addEventListener("change", loadDay);
+    form.addEventListener("submit", event => {
+      event.preventDefault();
+      const record = {};
+      for (const id of fields) {
+        const input = document.getElementById(id);
+        if (input.value !== "") {
+  record[id] = input.valueAsNumber;
+}
+      }
+      const selectedParts = [...form.querySelectorAll("[name=part]:checked")].map(box => box.value);
+      if (selectedParts.length && !(record.strength > 0)) {
+        status.textContent = "選んだ部位の筋トレ時間を入力してください。"; return;
+      }
+      if (record.strength > 0) record.parts = selectedParts;
+      if (Object.keys(record).length === 0) {
+        status.textContent = "体重か運動を1つ入力してください。";
+        return;
+      }
+      try {
+        localStorage.setItem(recordKey(), JSON.stringify(record));
+        status.textContent = `${day.value} の記録を保存しました。`;
+      } catch {
+        status.textContent = "保存できませんでした。端末の空き容量や設定を確認してください。";
+      }
+    });
+    loadDay();
+const pageHeading = document.querySelector("main h1");
+const brand = document.querySelector("main header");
+const navButtons = document.querySelectorAll(".nav-button");
+
+const pageTitles = {
+  daily: "Daily Log",
+  charts: "Charts",
+  history: "History",
+  settings: "Setting"
+};
+const historyPanel = document.querySelector("#history-panel");
+const calendarDays = document.querySelector("#calendar-days");
+const monthTitle = document.querySelector("#month-title");
+const detailTitle = document.querySelector("#detail-title");
+const detailWeight = document.querySelector("#detail-weight");
+const detailExercise = document.querySelector("#detail-exercise");
+
+let selectedDate = new Date();
+let visibleMonth = new Date(
+  selectedDate.getFullYear(), selectedDate.getMonth(), 1
+);
+
+function historyDateKey(date) {
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+function readHistoryRecord(date) {
+  const saved = localStorage.getItem("trimly.log." + historyDateKey(date));
+  return saved ? JSON.parse(saved) : null;
+}
+
+function renderHistory() {
+  const year = visibleMonth.getFullYear();
+  const month = visibleMonth.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  monthTitle.textContent = `${year}年${pad(month + 1)}月`;
+  calendarDays.replaceChildren();
+
+  const start = Number(localStorage.getItem("trimly.weekStart") === "1");
+  for (let i = 0; i < (visibleMonth.getDay() - start + 7) % 7; i++) {
+    calendarDays.append(document.createElement("span"));
+  }
+
+  for (let number = 1; number <= daysInMonth; number++) {
+    const date = new Date(year, month, number);
+    const record = readHistoryRecord(date);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "calendar-day";
+    button.textContent = number;
+    button.setAttribute("aria-label", `${month + 1}月${number}日`);
+    button.setAttribute("aria-pressed",
+      historyDateKey(date) === historyDateKey(selectedDate));
+
+    if (date.getDay() === 0) button.classList.add("sunday");
+    if (date.getDay() === 6) button.classList.add("saturday");
+
+    if (record && (record.weight != null || [record.walk,record.jog,record.strength].some(n=>n>0))) {
+      const caption = document.createElement("small");
+      caption.textContent = record.weight != null
+        ? Number(record.weight).toFixed(1)
+        : "運動";
+      button.append(caption);
+    }
+
+    button.addEventListener("click", () => {
+      selectedDate = date;
+      renderHistory();
+    });
+    calendarDays.append(button);
+  }
+
+  const record = readHistoryRecord(selectedDate);
+  const label = selectedDate.toLocaleDateString("ja-JP", {
+    month: "long", day: "numeric", weekday: "short"
+  });
+  detailTitle.textContent = `${label}の記録`;
+
+  if (!record || (record.weight == null && ![record.walk,record.jog,record.strength].some(n=>n>0))) {
+    detailWeight.textContent = "この日の記録はありません。";
+    detailExercise.textContent = "";
+    return;
+  }
+
+  detailWeight.textContent = record.weight != null
+    ? `体重　${record.weight.toFixed(1)} kg`
+    : "";
+
+  const exercises = [
+    ["walk", "ウォーキング"], ["jog", "ジョギング"], ["strength", record.parts?.length ? "筋トレ（" + record.parts.join("・") + "）" : "筋トレ"]
+  ];
+  const entries = exercises
+    .filter(([key]) => record[key] > 0)
+    .map(([key, name]) => `${name} ${record[key]}分`);
+
+  detailExercise.textContent = entries.join("\n");
+}
+
+function moveHistoryMonth(amount) {
+  visibleMonth = new Date(
+    visibleMonth.getFullYear(), visibleMonth.getMonth() + amount, 1
+  );
+  selectedDate = new Date(visibleMonth);
+  renderHistory();
+}
+
+document.querySelector("#prev-month").addEventListener("click",
+  () => moveHistoryMonth(-1));
+document.querySelector("#next-month").addEventListener("click",
+  () => moveHistoryMonth(1));
+    const chartsPanel = document.querySelector("#charts-panel");
+const chartSvg = document.querySelector("#weight-chart");
+function addChartShape(tag, attributes, label) {
+  const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    element.setAttribute(name, value);
+  }
+  if (label !== undefined) element.textContent = label;
+  chartSvg.append(element);
+}
+
+const settingsPanel = document.querySelector("#settings-panel");
+const general = document.querySelector("#general");
+const heightField = document.querySelector("#height");
+const goalField = document.querySelector("#goal");
+const startup = document.querySelector("#startup");
+const profile = JSON.parse(localStorage.getItem("trimly.profile") || "{}");
+heightField.value = profile.heightCm ?? "";
+goalField.value = profile.targetKg == null ? "" : Number(profile.targetKg.toFixed(1));
+startup.value = localStorage.getItem("trimly.startup") || "daily";
+general.onsubmit = event => {
+  event.preventDefault();
+  const saved = JSON.parse(localStorage.getItem("trimly.profile") || "{}");
+  saved.heightCm = heightField.value ? heightField.valueAsNumber : null;
+  saved.targetKg = goalField.value ? goalField.valueAsNumber : null;
+  localStorage.setItem("trimly.profile", JSON.stringify(saved));
+  localStorage.setItem("trimly.startup",startup.value);
+  localStorage.setItem("trimly.weekStart",weekStart.value);
+  updateWeekHeader();
+  general.querySelector("p").textContent = "保存しました。";
+};
+const palette = document.querySelector("#palette");
+const palettes = {
+  modern:["モダン","#0d0e10","#1d1e21","#f5f6f7","#8af0bc","#14291e","dark"],
+  natural:["ナチュラル","#f6efe1","#fffaf1","#44372a","#616c37","#ffffff","light"],
+  pop:["ポップ","#fff1a8","#fff9e2","#332914","#a74300","#ffffff","light"],
+  elegant:["エレガント","#18182c","#302239","#f9eef6","#e7c684","#281c29","dark"],
+  cool:["クール","#eaf1f6","#f7fbff","#152f4c","#19578c","#ffffff","light"],
+  nuance:["ニュアンス","#eae1db","#f8f1eb","#453a42","#805565","#ffffff","light"]
+};
+for (const [key, colors] of Object.entries(palettes)) palette.add(new Option(colors[0],key));
+const oldTheme = localStorage.getItem("trimly.theme");
+palette.value = Object.hasOwn(palettes,oldTheme) ? oldTheme : ({blue:"cool",purple:"elegant",coral:"nuance"}[oldTheme] || "modern");
+function paintTheme() {
+  const [,bg,surface,ink,accent,onAccent,scheme] = palettes[palette.value];
+  const root = document.documentElement;
+  for (const [name,value] of Object.entries({bg,surface,ink,accent,onAccent})) root.style.setProperty("--"+name,value);
+  root.dataset.palette = palette.value;
+  root.style.colorScheme = scheme;
+  document.querySelector('meta[name="theme-color"]').content = bg;
+}
+paintTheme();
+palette.onchange = () => { paintTheme(); localStorage.setItem("trimly.theme",palette.value); };
+
+const period = document.querySelector("#period");
+const from = document.querySelector("#from");
+const to = document.querySelector("#to");
+const chartMessage = document.querySelector("#chart-message");
+function firstDay(end, unit) {
+  const date = new Date(end);
+  if (unit === "week") date.setDate(date.getDate()-6);
+  else {
+    const months = {month:1,half:6,year:12}[unit];
+    const last = new Date(date.getFullYear(),date.getMonth()-months+1,0);
+    date.setDate(1);
+    date.setMonth(date.getMonth()-months);
+    date.setDate(Math.min(end.getDate(),last.getDate())+1);
+  }
+  return historyDateKey(date);
+}
+to.value = historyDateKey(new Date());
+from.value = firstDay(new Date(),"month");
+let plotted = [];
+function inspectPoint(p) {
+  if (!p) return;
+  document.querySelector("#chart-weight").textContent = p.weight.toFixed(1);
+  document.querySelector("#chart-date").textContent = p.date.replaceAll("-","/");
+  chartSvg.querySelector(".cursor")?.remove();
+  addChartShape("circle",{class:"cursor",cx:p.x,cy:p.y,r:5,fill:"var(--accent)",stroke:"var(--ink)","stroke-width":2});
+}
+function renderCharts() {
+  const custom = period.value === "custom";
+  document.querySelector("#range-fields").hidden = !custom;
+  const end = custom ? to.value : historyDateKey(new Date());
+  const start = custom ? from.value : firstDay(new Date(),period.value);
+  chartSvg.replaceChildren(); plotted = [];
+  document.querySelector("#chart-weight").textContent = "—";
+  document.querySelector("#chart-date").textContent = "";
+  const valid = start && end && start <= end;
+  document.querySelector("#chart-range").textContent = valid ? start.replaceAll("-","/")+" – "+end.replaceAll("-","/") : "";
+  if (valid) {
+    for (const key of Object.keys(localStorage)) {
+      if (!key.startsWith("trimly.log.")) continue;
+      const date = key.slice(11);
+      if (date < start || date > end) continue;
+      const weight = JSON.parse(localStorage.getItem(key))?.weight;
+      if (Number.isFinite(weight) && weight > 0) plotted.push({date,weight});
+    }
+  }
+  plotted.sort((a,b)=>a.date.localeCompare(b.date));
+  const goal = JSON.parse(localStorage.getItem("trimly.profile") || "{}").targetKg;
+  chartSvg.style.display = valid && (plotted.length || goal) ? "block" : "none";
+  chartMessage.textContent = !valid ? "開始日と終了日を確認してください。" : plotted.length ? "グラフをタップすると、その日の体重を表示します。" : "この期間の体重記録はありません。";
+  if (!valid || (!plotted.length && !goal)) return;
+  const values = plotted.map(p=>p.weight);
+  if (goal) values.push(goal);
+  const low = Math.floor(Math.min(...values)-0.5), high = Math.ceil(Math.max(...values)+0.5);
+  const y = v => 170 - (v-low)/(high-low)*142;
+  const begin = Date.parse(start), finish = Date.parse(end);
+  const x = date => begin === finish ? 180 : 40+(Date.parse(date)-begin)/(finish-begin)*284;
+  for (let n=0;n<=4;n++) {
+    const v=low+(high-low)*n/4;
+    addChartShape("line",{x1:40,x2:324,y1:y(v),y2:y(v),stroke:"var(--ink)",opacity:.18});
+    addChartShape("text",{x:34,y:y(v)+4,fill:"var(--ink)","text-anchor":"end","font-size":10},v.toFixed(1));
+  }
+  addChartShape("text",{x:40,y:195,fill:"var(--ink)","font-size":11},start.slice(5).replace("-","/"));
+  addChartShape("text",{x:324,y:195,fill:"var(--ink)","text-anchor":"end","font-size":11},end.slice(5).replace("-","/"));
+  if (goal) {
+    addChartShape("line",{x1:40,x2:324,y1:y(goal),y2:y(goal),stroke:"var(--ink)","stroke-dasharray":"5 4"});
+    addChartShape("text",{x:42,y:y(goal)-5,fill:"var(--ink)","font-size":11},"GOAL "+goal.toFixed(1)+" kg");
+  }
+  for (const p of plotted) { p.x=x(p.date); p.y=y(p.weight); }
+  addChartShape("polyline",{points:plotted.map(p=>p.x+","+p.y).join(" "),fill:"none",stroke:"var(--accent)","stroke-width":2.5});
+  for (const p of plotted) addChartShape("circle",{cx:p.x,cy:p.y,r:2.6,fill:"var(--accent)"});
+  inspectPoint(plotted.at(-1));
+}
+chartSvg.onclick = event => {
+  if (!plotted.length) return;
+  const point = new DOMPoint(event.clientX,event.clientY).matrixTransform(chartSvg.getScreenCTM().inverse());
+  inspectPoint(plotted.reduce((best,p)=>Math.abs(p.x-point.x)<Math.abs(best.x-point.x)?p:best));
+};
+for (const control of [period,from,to]) control.onchange = renderCharts;
+
+function showPage(page) {
+    historyPanel.hidden = page !== "history";
+  if (page === "history") renderHistory();
+    chartsPanel.hidden = page !== "charts";
+  if (page === "charts") renderCharts();
+
+    settingsPanel.hidden = page !== "settings";
+  pageHeading.textContent = pageTitles[page];
+  brand.hidden = page !== "daily";
+  form.hidden = page !== "daily";
+
+  for (const button of navButtons) {
+    if (button.dataset.page === page) {
+      button.setAttribute("aria-current", "page");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  }
+
+  window.scrollTo(0, 0);
+}
+
+for (const button of navButtons) {
+  button.addEventListener("click", () => showPage(button.dataset.page));
+}
+    
+const weekdays = Array.from("日月火水木金土");
+const weekStart = document.querySelector("#week-start");
+weekdays.slice(0,2).forEach((name, index) => weekStart.add(new Option(name + "曜日", index)));
+weekStart.value = localStorage.getItem("trimly.weekStart") === "1" ? "1" : "0";
+function updateWeekHeader() {
+  const row = document.querySelector(".weekday-row");
+  row.replaceChildren();
+  for (let index = 0; index < 7; index++) {
+    const weekday = (Number(localStorage.getItem("trimly.weekStart") === "1") + index) % 7;
+    const span = document.createElement("span");
+    span.textContent = weekdays[weekday];
+    span.className = weekday === 0 ? "sun" : weekday === 6 ? "sat" : "";
+    row.append(span);
+  }
+}
+updateWeekHeader();
+
+const iconChoice = document.querySelector("#icon-choice");
+function updateIcon() {
+  document.querySelector("#icon-preview").src = "./icons/" + iconChoice.value + "-192.png";
+  document.querySelector("#install-link").href = "./install-" + iconChoice.value + ".html";
+}
+iconChoice.value = localStorage.getItem("trimly.icon") || "mint";
+iconChoice.onchange = () => {
+  localStorage.setItem("trimly.icon", iconChoice.value);
+  updateIcon();
+};
+updateIcon();
+
+
+const lock = document.querySelector("#lock");
+const unlock = document.querySelector("#unlock");
+const accountKey = "trimly.account";
+const hex = bytes => Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2,"0")).join("");
+async function passwordHash(password, salt) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password),
+    "PBKDF2", false, ["deriveBits"]);
+  const bytes = Uint8Array.from(salt.match(/../g), pair => parseInt(pair,16));
+  return hex(await crypto.subtle.deriveBits({name:"PBKDF2", hash:"SHA-256",
+    salt:bytes, iterations:600000}, key, 256));
+}
+function openLogin() {
+  if (localStorage.getItem("trimly.trusted") && localStorage.getItem(accountKey)) return;
+  const first = !localStorage.getItem(accountKey);
+  document.documentElement.dataset.locked = "";
+  unlock.reset();
+  unlock.querySelector("h2").textContent = first ? "Trimly 初回登録" : "Trimly ログイン";
+  unlock.querySelector("button").textContent = first ? "登録して始める" : "ログイン";
+  unlock.elements.pass.autocomplete = first ? "new-password" : "current-password";
+  unlock.elements.pass.minLength = first ? 8 : 1;
+  unlock.querySelector("p").textContent = first ? "この端末で使うIDと8文字以上のパスワードを設定してください。" : "";
+  if (!lock.open) lock.showModal();
+}
+lock.oncancel = event => event.preventDefault();
+document.addEventListener("visibilitychange", () => { if (document.hidden) openLogin(); });
+window.addEventListener("pagehide", openLogin);
+document.querySelector("#logout").onclick = () => {
+  localStorage.removeItem("trimly.trusted");
+  openLogin();
+};
+openLogin();
+unlock.onsubmit = async event => {
+  event.preventDefault();
+  const submit = unlock.querySelector("button");
+  submit.disabled = true;
+  try {
+    const user = unlock.elements.user.value.trim();
+    if (!user) throw Error("IDを入力してください。");
+    const record = JSON.parse(localStorage.getItem(accountKey));
+    const salt = record?.salt || hex(crypto.getRandomValues(new Uint8Array(16)));
+    const hash = await passwordHash(unlock.elements.pass.value, salt);
+    if (document.hidden) return;
+    if (record && (record.user !== user || record.hash !== hash)) throw Error("IDまたはパスワードを確認してください。");
+    if (!record) localStorage.setItem(accountKey, JSON.stringify({user,salt,hash}));
+    if (unlock.elements.remember.checked) localStorage.setItem("trimly.trusted","1");
+    unlock.reset();
+    delete document.documentElement.dataset.locked;
+    lock.close();
+  } catch (error) { unlock.querySelector("p").textContent = error.message; }
+  finally { submit.disabled = false; }
+};
+
+// 通知サーバーを公開したら、そのHTTPSのURLを設定する
+const PUSH_SERVER = "";
+const reminder = document.querySelector("#reminder");
+const notices = reminder.querySelector("p");
+const storedNotice = JSON.parse(localStorage.getItem("trimly.reminder") || "{}");
+reminder.elements.enabled.checked = Boolean(storedNotice.enabled);
+reminder.elements.time.value = storedNotice.time || "08:00";
+function updateNoticeFields() {
+  reminder.elements.time.closest("label").hidden = !reminder.elements.enabled.checked;
+  reminder.elements.time.required = reminder.elements.enabled.checked;
+}
+reminder.elements.enabled.onchange = updateNoticeFields;
+updateNoticeFields();
+if (!PUSH_SERVER) notices.textContent = "通知サーバーの接続後に利用できます。";
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("./sw.js").catch(() => {
+    notices.textContent = "通知・オフライン用ファイル sw.js を確認してください。";
+  });
+}
+reminder.onsubmit = async event => {
+  event.preventDefault();
+  const enabled = reminder.elements.enabled.checked;
+  const time = reminder.elements.time.value;
+  const button = reminder.querySelector("button");
+  button.disabled = true;
+  try {
+    if (!PUSH_SERVER) throw Error("通知サーバーを設定してください。");
+    if (!("serviceWorker" in navigator && "PushManager" in window && "Notification" in window))
+      throw Error("iPhoneではホーム画面に追加したTrimlyから設定してください。");
+    if (enabled && await Notification.requestPermission() !== "granted")
+      throw Error("iPhoneの設定でTrimlyの通知を許可してください。");
+    const reg = await navigator.serviceWorker.register("./sw.js");
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    const headers = {"Content-Type":"application/json", Authorization:"Bearer " + reminder.elements.key.value};
+    const call = async (path, options) => {
+      const result = await fetch(PUSH_SERVER + path, {headers, ...options});
+      if (!result.ok) throw Error("通信に失敗しました。接続キーとサーバーの設定を確認してください。");
+      return result;
+    };
+    if (enabled && !sub) {
+      const {publicKey} = await (await call("/key")).json();
+      const bytes = Uint8Array.from(atob(publicKey.replace(/-/g,"+").replace(/_/g,"/")), c => c.charCodeAt(0));
+      sub = await reg.pushManager.subscribe({userVisibleOnly:true, applicationServerKey:bytes});
+    }
+    if (sub) {
+      await call("/schedule", {method:"POST", body:JSON.stringify({enabled,time,subscription:sub})});
+      if (!enabled) await sub.unsubscribe();
+    }
+    localStorage.setItem("trimly.reminder", JSON.stringify({enabled,time}));
+    reminder.elements.key.value = "";
+    notices.textContent = enabled ? time + "（日本時間）の通知を設定しました。" : "通知をオフにしました。";
+  } catch (error) {
+    reminder.elements.enabled.checked = Boolean(JSON.parse(localStorage.getItem("trimly.reminder") || "{}").enabled);
+    updateNoticeFields();
+    notices.textContent = error.message;
+  }
+  finally { button.disabled = false; }
+};
+
+showPage(startup.value);
+  </script>
+</body>
+</html>
