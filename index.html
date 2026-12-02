@@ -360,6 +360,17 @@ input {accent-color:var(--accent)}
 :root[data-palette=nuance] .bottom-nav{background:#ccd5dc}
 :root[data-palette=elegant] .bottom-nav{background:#302137}
 
+[data-state="error"],#status[data-state="error"] {color:var(--error);font-weight:650}
+:root {--error:#ab2637}
+:root[data-palette="modern"],:root[data-palette="elegant"] {--error:#ff9da6}
+#delete-day {background:transparent;border:1px solid var(--error);color:var(--error);margin-top:12px}
+#weekly-bars {display:grid;gap:8px;margin:16px 0}
+.week-bar {display:grid;grid-template-columns:4.8em 1fr 4em;align-items:center;gap:8px;font-size:14px}
+.week-bar b {text-align:right;font-variant-numeric:tabular-nums}
+.week-track {display:block;background:var(--surface);height:15px;border-radius:4px}
+.week-fill {display:block;background:var(--accent);height:100%;border-radius:4px}
+#exercise-summary {margin-top:26px;border-top:1px solid currentColor;padding-top:12px}
+#exercise-summary h2 {font-size:19px}
   </style>
 </head>
 <body>
@@ -412,6 +423,8 @@ input {accent-color:var(--accent)}
     <h2 id="detail-title"></h2>
     <p id="detail-weight"></p>
     <p id="detail-exercise"></p>
+    <button type="button" id="delete-day" hidden>この日の記録を削除</button>
+    <p id="delete-status" role="status"></p>
   </div>
 </section>
     <section id="charts-panel" hidden aria-label="体重の推移">
@@ -431,6 +444,7 @@ input {accent-color:var(--accent)}
          role="img" aria-label="体重の推移グラフ"></svg>
     <p id="chart-message" class="chart-note" role="status"></p>
   </figure>
+<section id="exercise-summary" aria-label="週別の運動時間"><h2>週ごとの運動時間</h2><p>直近8週間の合計（今週は今日まで）</p><div id="weekly-bars"></div></section>
 </section>
 
     <section id="settings-panel" hidden aria-label="設定">
@@ -488,6 +502,17 @@ input {accent-color:var(--accent)}
     const day = document.querySelector("#day");
     const form = document.querySelector("#log");
     const status = document.querySelector("#status");
+    function feedback(element, message, error = false) {
+      element.dataset.state = error ? "error" : "success";
+      element.textContent = error ? "⚠ " + message : message;
+    }
+    function decodeRecord(raw) {
+      if (!raw) return null;
+      const record = JSON.parse(raw);
+      if (Number.isSafeInteger(record.weight10)) record.weight = record.weight10 / 10;
+      else if (Number.isFinite(record.weight)) record.weight = Math.round(record.weight * 10) / 10;
+      return record;
+    }
     const fields = ["weight", "walk", "jog", "strength"];
     const recordKey = () => "trimly.log." + day.value;
 
@@ -503,7 +528,7 @@ input {accent-color:var(--accent)}
       for (const box of form.querySelectorAll("[name=part]")) box.checked = false;
       if (!day.value) return;
       try {
-        const saved = JSON.parse(localStorage.getItem(recordKey()) || "{}");
+        const saved = decodeRecord(localStorage.getItem(recordKey())) || {};
         for (const box of form.querySelectorAll("[name=part]")) box.checked = (saved.parts || []).includes(box.value);
         fields.forEach(id => {
           const input = document.getElementById(id);
@@ -514,7 +539,7 @@ if (id === "weight") {
 }
         });
       } catch {
-        status.textContent = "記録を読み込めませんでした。";
+        feedback(status, "記録を読み込めませんでした。", true);
       }
     }
 
@@ -525,23 +550,24 @@ if (id === "weight") {
       for (const id of fields) {
         const input = document.getElementById(id);
         if (input.value !== "") {
-  record[id] = input.valueAsNumber;
+  if (id === "weight") record.weight10 = Math.round(Number(input.value) * 10);
+  else if (Number(input.value) > 0) record[id] = Number(input.value);
 }
       }
       const selectedParts = [...form.querySelectorAll("[name=part]:checked")].map(box => box.value);
       if (selectedParts.length && !(record.strength > 0)) {
-        status.textContent = "選んだ部位の筋トレ時間を入力してください。"; return;
+        feedback(status, "選んだ部位の筋トレ時間を入力してください。", true); return;
       }
       if (record.strength > 0) record.parts = selectedParts;
       if (Object.keys(record).length === 0) {
-        status.textContent = "体重か運動を1つ入力してください。";
+        feedback(status, "体重か運動を1つ入力してください。", true);
         return;
       }
       try {
         localStorage.setItem(recordKey(), JSON.stringify(record));
-        status.textContent = `${day.value} の記録を保存しました。`;
+        feedback(status, `${day.value} の記録を保存しました。`);
       } catch {
-        status.textContent = "保存できませんでした。端末の空き容量や設定を確認してください。";
+        feedback(status, "保存できませんでした。端末の空き容量や設定を確認してください。", true);
       }
     });
     loadDay();
@@ -573,10 +599,25 @@ function historyDateKey(date) {
 
 function readHistoryRecord(date) {
   const saved = localStorage.getItem("trimly.log." + historyDateKey(date));
-  return saved ? JSON.parse(saved) : null;
+  return decodeRecord(saved);
 }
 
+const deleteButton = document.querySelector("#delete-day");
+const deleteStatus = document.querySelector("#delete-status");
+deleteButton.onclick = () => {
+  const date = historyDateKey(selectedDate);
+  if (!window.confirm(date.replaceAll("-", "/") + " の体重と運動を削除しますか？")) return;
+  try {
+    localStorage.removeItem("trimly.log." + date);
+    if (day.value === date) loadDay();
+    renderHistory();
+    feedback(deleteStatus, date.replaceAll("-", "/") + " の記録を削除しました。");
+  } catch {
+    feedback(deleteStatus, "削除できませんでした。もう一度お試しください。", true);
+  }
+};
 function renderHistory() {
+  deleteStatus.textContent = "";
   const year = visibleMonth.getFullYear();
   const month = visibleMonth.getMonth();
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -619,6 +660,7 @@ function renderHistory() {
   }
 
   const record = readHistoryRecord(selectedDate);
+  deleteButton.hidden = !record;
   const label = selectedDate.toLocaleDateString("ja-JP", {
     month: "long", day: "numeric", weekday: "short"
   });
@@ -680,7 +722,7 @@ general.onsubmit = event => {
   event.preventDefault();
   const saved = JSON.parse(localStorage.getItem("trimly.profile") || "{}");
   saved.heightCm = heightField.value ? heightField.valueAsNumber : null;
-  saved.targetKg = goalField.value ? goalField.valueAsNumber : null;
+  saved.targetKg = goalField.value ? Math.round(Number(goalField.value) * 10) / 10 : null;
   localStorage.setItem("trimly.profile", JSON.stringify(saved));
   localStorage.setItem("trimly.startup",startup.value);
   localStorage.setItem("trimly.weekStart",weekStart.value);
@@ -736,7 +778,50 @@ function inspectPoint(p) {
   chartSvg.querySelector(".cursor")?.remove();
   addChartShape("circle",{class:"cursor",cx:p.x,cy:p.y,r:5,fill:"var(--accent)",stroke:"var(--ink)","stroke-width":2});
 }
+function weeklyTotals(today, firstWeekday, readDay) {
+  const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  start.setDate(start.getDate() - (start.getDay() - firstWeekday + 7) % 7 - 49);
+  const weeks = [];
+  const date = new Date(start);
+  for (let week = 0; week < 8; week++) {
+    const entry = {start:new Date(date), minutes:0};
+    for (let offset = 0; offset < 7; offset++) {
+      const record = date <= today ? readDay(date) : null;
+      if (record) {
+        for (const key of ["walk", "jog", "strength"]) {
+          if (Number.isFinite(record[key]) && record[key] > 0) entry.minutes += record[key];
+        }
+      }
+      date.setDate(date.getDate() + 1);
+    }
+    weeks.push(entry);
+  }
+  return weeks;
+}
+function renderWeeklyBars() {
+  const weeks = weeklyTotals(new Date(), Number(localStorage.getItem("trimly.weekStart") === "1"), readHistoryRecord);
+  const max = Math.max(1, ...weeks.map(week => week.minutes));
+  const chart = document.querySelector("#weekly-bars");
+  chart.replaceChildren();
+  weeks.forEach(({start, minutes}, index) => {
+    const row = document.createElement("div");
+    row.className = "week-bar";
+    const label = document.createElement("span");
+    label.textContent = index === 7 ? "今週" : (start.getMonth()+1) + "/" + start.getDate() + "〜";
+    const track = document.createElement("span");
+    track.className = "week-track";
+    const fill = document.createElement("span");
+    fill.className = "week-fill";
+    fill.style.width = (minutes / max * 100) + "%";
+    track.append(fill);
+    const value = document.createElement("b");
+    value.textContent = minutes + "分";
+    row.append(label, track, value);
+    chart.append(row);
+  });
+}
 function renderCharts() {
+  renderWeeklyBars();
   const custom = period.value === "custom";
   document.querySelector("#range-fields").hidden = !custom;
   const end = custom ? to.value : historyDateKey(new Date());
@@ -751,12 +836,13 @@ function renderCharts() {
       if (!key.startsWith("trimly.log.")) continue;
       const date = key.slice(11);
       if (date < start || date > end) continue;
-      const weight = JSON.parse(localStorage.getItem(key))?.weight;
+      const weight = decodeRecord(localStorage.getItem(key))?.weight;
       if (Number.isFinite(weight) && weight > 0) plotted.push({date,weight});
     }
   }
   plotted.sort((a,b)=>a.date.localeCompare(b.date));
-  const goal = JSON.parse(localStorage.getItem("trimly.profile") || "{}").targetKg;
+  const savedGoal = JSON.parse(localStorage.getItem("trimly.profile") || "{}").targetKg;
+  const goal = savedGoal == null ? null : Math.round(savedGoal * 10) / 10;
   chartSvg.style.display = valid && (plotted.length || goal) ? "block" : "none";
   chartMessage.textContent = !valid ? "開始日と終了日を確認してください。" : plotted.length ? "グラフをタップすると、その日の体重を表示します。" : "この期間の体重記録はありません。";
   if (!valid || (!plotted.length && !goal)) return;
@@ -861,6 +947,7 @@ function openLogin() {
   const first = !localStorage.getItem(accountKey);
   document.documentElement.dataset.locked = "";
   unlock.reset();
+  unlock.querySelector("p").removeAttribute("data-state");
   unlock.querySelector("h2").textContent = first ? "Trimly 初回登録" : "Trimly ログイン";
   unlock.querySelector("button").textContent = first ? "登録して始める" : "ログイン";
   unlock.elements.pass.autocomplete = first ? "new-password" : "current-password";
@@ -893,7 +980,7 @@ unlock.onsubmit = async event => {
     unlock.reset();
     delete document.documentElement.dataset.locked;
     lock.close();
-  } catch (error) { unlock.querySelector("p").textContent = error.message; }
+  } catch (error) { feedback(unlock.querySelector("p"), error.message, true); }
   finally { submit.disabled = false; }
 };
 
@@ -948,11 +1035,11 @@ reminder.onsubmit = async event => {
     }
     localStorage.setItem("trimly.reminder", JSON.stringify({enabled,time}));
     reminder.elements.key.value = "";
-    notices.textContent = enabled ? time + "（日本時間）の通知を設定しました。" : "通知をオフにしました。";
+    feedback(notices, enabled ? time + "（日本時間）の通知を設定しました。" : "通知をオフにしました。");
   } catch (error) {
     reminder.elements.enabled.checked = Boolean(JSON.parse(localStorage.getItem("trimly.reminder") || "{}").enabled);
     updateNoticeFields();
-    notices.textContent = error.message;
+    feedback(notices, error.message, true);
   }
   finally { button.disabled = false; }
 };
